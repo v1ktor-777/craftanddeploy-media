@@ -4,7 +4,6 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H, FPS = 1080, 1920, 30
-N = 798
 OUT = 'frames'; os.makedirs(OUT, exist_ok=True)
 GOLD = (226, 168, 92); WHITE = (245, 240, 232); DARK = (14, 14, 16); NIGHT = (8, 12, 24)
 FD = '/usr/share/fonts/opentype/inter/'
@@ -13,32 +12,41 @@ def F(name, size):
     k = (name, size)
     if k not in _fc: _fc[k] = ImageFont.truetype(FD + name, size)
     return _fc[k]
-BIG = F('InterDisplay-ExtraBold.otf', 100)
+BIG = F('InterDisplay-ExtraBold.otf', 90)
 HUGE = F('InterDisplay-ExtraBold.otf', 118)
 SM = F('Inter-SemiBold.otf', 34)
-CHIP = F('Inter-SemiBold.otf', 36)
+CHIP = F('Inter-SemiBold.otf', 34)
 
 CAP = 'renova/'
 meta = json.load(open(CAP + 'meta.json'))
 PHOTO = '/home/user/renova/public/images/projects/banya/16.jpg'
 
 # ---------------- timeline ----------------
-A0, B0, C0, D0, E0, F0 = 0, 96, 222, 268, 612, 698
-CAP_OFF = 6                       # first capture frame used
-def cap_idx(f): return min(max(f - D0 + CAP_OFF, 0), meta['n'] - 1)
-def cap_to_f(i): return D0 + i - CAP_OFF
-T_CHIPS = [(cap_to_f(meta['marks']['vik']) - 4, 'Вижда, че правите точно това'),
-           (cap_to_f(meta['marks']['proekti']) + 2, 'Вижда реални обекти'),
-           (cap_to_f(meta['marks']['form']) + 4, 'Оставя запитване в 22:16')]
-T_TAP = cap_to_f(meta['marks']['submit']) + 4
+A0, B0 = 0, 106
+CAP_OFF = 0
 TYPE0 = B0 + 30; QUERY = 'ВиК майстор Пловдив'
 T_RESULTS = TYPE0 + 2 * len(QUERY) + 6
 T_WHO = T_RESULTS + 10
+C0 = T_WHO + 26 + 63
+C2 = C0 + 30 + 46
+D0 = C2 + 20 + 40
+def cap_idx(f): return min(max(f - D0 + CAP_OFF, 0), meta['n'] - 1)
+def cap_to_f(i): return D0 + i - CAP_OFF
+T_FORM = cap_to_f(meta['marks']['form'])
+T_TAP = cap_to_f(meta['marks']['submit']) + 4
+T_SENT = T_TAP + 10
+T_CHIPS = [(cap_to_f(meta['marks']['vik']) - 4, 'Иван вижда, че правите точно това'),
+           (cap_to_f(meta['marks']['proekti']) + 2, 'Вижда реални завършени обекти'),
+           (cap_to_f(meta['marks']['form']) + 6, 'Попълва запитване'),
+           (T_SENT, 'Изпраща запитване в 22:16')]
+E0 = T_SENT + 55
 T_NOTIF = E0 + 26
 T_SLEPT = E0 + 44
-timing = {'A0': A0, 'B0': B0, 'C0': C0, 'D0': D0, 'E0': E0, 'F0': F0, 'type0': TYPE0, 'nq': len(QUERY),
-          'results': T_RESULTS, 'who': T_WHO, 'chips': [c[0] for c in T_CHIPS], 'tap': T_TAP,
-          'notif': T_NOTIF, 'slept': T_SLEPT, 'N': N}
+F0 = T_SLEPT + 17 + 80
+N = F0 + 145
+timing = {'A0': A0, 'B0': B0, 'C0': C0, 'C2': C2, 'D0': D0, 'E0': E0, 'F0': F0, 'type0': TYPE0, 'nq': len(QUERY),
+          'results': T_RESULTS, 'who': T_WHO, 'chips': [c[0] for c in T_CHIPS], 'tap': T_TAP, 'sent': T_SENT,
+          'form': T_FORM, 'marks': meta['marks'], 'notif': T_NOTIF, 'slept': T_SLEPT, 'N': N}
 
 def ease_out(t): t = min(max(t, 0), 1); return 1 - (1 - t) ** 3
 def ease_back(t):
@@ -86,9 +94,9 @@ def dawn(p):
 DAWN = [dawn(i / 20) for i in range(21)]
 
 # phone
-SCW, SCH = 540, 1169; SB = 42
+SCW, SCH = 500, 1082; SB = 42
 PW, PHH = SCW + 32, SCH + SB + 32
-PX, PY_FINAL = (W - PW) // 2, 370
+PX, PY_FINAL = (W - PW) // 2, 410
 def make_phone():
     S = 2
     im = Image.new('RGBA', (PW * S, PHH * S), (0, 0, 0, 0)); dd = ImageDraw.Draw(im)
@@ -113,6 +121,7 @@ def status_bar(time_txt, light=True):
     sd.rectangle((SCW - 67, 17, SCW - 46, 27), fill=fg)
     return s
 SB_SITE = status_bar('22:15', True)
+SB_SITE2 = status_bar('22:16', True)
 SB_DARK = status_bar('22:14', False)
 
 def place_phone(img, screen_rgb, py):
@@ -154,19 +163,20 @@ def search_screen(f):
 
 def site_screen(f):
     s = Image.new('RGB', (SCW, SCH + SB))
-    s.paste(SB_SITE, (0, 0))
+    s.paste(SB_SITE2 if f >= T_FORM else SB_SITE, (0, 0))
     s.paste(Image.open(f'{CAP}{cap_idx(f):04d}.jpg').resize((SCW, SCH), Image.BILINEAR), (0, SB))
     return s
 
 # ---------------- text helpers ----------------
 def word_layer(img, lines, f0s, x, y, font, f, box_line=None, color=WHITE, lh=1.08, center=False, box_color=GOLD, box_text=DARK):
+    if box_line is not None: lh = 1.2
     dr = ImageDraw.Draw(img)
     for li, (words, starts) in enumerate(zip(lines, f0s)):
         tw = sum(dr.textlength(w + ' ', font=font) for w in words) - dr.textlength(' ', font=font)
         cx = (W - tw) / 2 if center else x
         ly = y + li * int(font.size * lh)
         boxed = (box_line == li)
-        if boxed and f >= starts[0]:
+        if boxed and f > starts[0] and (tw + 36) * ease_out((f - starts[0]) / 8) > 32:
             p = ease_out((f - starts[0]) / 8)
             dr.rounded_rectangle((cx - 18, ly + 4, cx - 18 + (tw + 36) * p, ly + font.size + 22), 16, fill=box_color)
         for w, st in zip(words, starts):
@@ -190,13 +200,15 @@ def fade_text(img, txt, font, x, y, f, f0, color=WHITE, center=False, dur=10):
     ImageDraw.Draw(L).text((0, 0), txt, font=font, fill=color + (al,))
     img.alpha_composite(L, (int((W - tw) / 2 if center else x), y + dy))
 
-def chip(img, text, t, y, icon='check'):
+def chip(img, text, t, y, icon='check', left=999):
     dr = ImageDraw.Draw(img)
     tw = dr.textlength(text, font=CHIP); w = int(tw + 124); h = 84
     p = ease_back(t / 10)
-    if p <= 0: return
+    if left < 7: p *= ease_out(left / 7)
+    if p <= 0.02: return
     L = Image.new('RGBA', (w + 30, h + 30), (0, 0, 0, 0)); ld = ImageDraw.Draw(L)
-    ld.rounded_rectangle((6, 10, w + 6, h + 10), 42, fill=(0, 0, 0, 90))
+    sh = Image.new('RGBA', L.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((4, 8, w + 4, h + 8), 42, fill=(0, 0, 0, 110))
+    L.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10))); ld = ImageDraw.Draw(L)
     ld.rounded_rectangle((0, 0, w, h), 42, fill=WHITE)
     ld.ellipse((12, 12, 72, 72), fill=GOLD)
     ld.line((28, 43, 38, 54, 57, 31), fill=DARK, width=7, joint='curve')
@@ -220,56 +232,87 @@ def clock(img, txt, cx, cy, size, alpha=1.0, blink=True, f=0, color=WHITE, glow=
 
 def tiny_brand(img, f, f0, dark=False):
     # light branding only: small handle
-    fade_text(img, 'Craft & Deploy · @craftanddeploy', F('Inter-SemiBold.otf', 34), 0, 1330, f, f0,
+    fade_text(img, 'Пишете ни: @craftanddeploy', F('InterDisplay-Bold.otf', 44), 0, 1230, f, f0,
               color=(DARK if dark else WHITE), center=True)
 
 # ---------------- render ----------------
+def scene_e(f):
+    p = min(1, (f - E0) / 30)
+    img = DAWN[int(round(p * 20))].copy()
+    # 22:16 fades out fully, then 08:00 fades in (no double exposure)
+    if f < E0 + 16:
+        a = min((f - E0) / 6, 1, (E0 + 16 - f) / 8)
+        clock(img, '22:16', W / 2, 520, 260, alpha=max(0, a), blink=False, glow=False)
+    elif f < E0 + 27:
+        t = (f - E0 - 16) / 11
+        clock(img, '08:00', W / 2, 560 - int(ease_out(t) * 40), 260, alpha=t, blink=False)
+    else:
+        clock(img, '08:00', W / 2, 520, 260, blink=False)
+    fade_text(img, 'На сутринта', F('InterDisplay-Bold.otf', 52), 0, 300, f, E0 + 18, center=True, color=(220, 214, 204))
+    if f >= T_NOTIF:
+        t = ease_back((f - T_NOTIF) / 14)
+        cw, chh = 800, 230; x = (W - cw) // 2; y = int(760 - (1 - t) * 300)
+        L = Image.new('RGBA', (cw + 60, chh + 70), (0, 0, 0, 0))
+        sh = Image.new('RGBA', L.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((14, 22, cw + 14, chh + 22), 44, fill=(0, 0, 0, 90))
+        L.alpha_composite(sh.filter(ImageFilter.GaussianBlur(14))); ld = ImageDraw.Draw(L)
+        ld.rounded_rectangle((0, 0, cw, chh), 44, fill=(250, 247, 242, 245))
+        ld.rounded_rectangle((34, 40, 110, 116), 20, fill=GOLD)
+        ld.rectangle((52, 60, 92, 90), outline=DARK, width=4)
+        ld.line((52, 60, 72, 78, 92, 60), fill=DARK, width=4)
+        ld.text((134, 38), 'Имейл · получен в 22:16', font=F('Inter-Medium.otf', 26), fill=(120, 112, 100))
+        ld.text((134, 74), 'Запитване от Иван', font=F('InterDisplay-Bold.otf', 40), fill=DARK)
+        ld.text((134, 130), 'Телефон: 0888 000 000', font=F('Inter-Medium.otf', 30), fill=(60, 54, 46))
+        ld.text((134, 170), 'Спука се тръба в банята. Може ли…', font=F('Inter-Regular.otf', 30), fill=(60, 54, 46))
+        al = min(1, (f - T_NOTIF) / 5)
+        la = np.asarray(L).copy(); la[..., 3] = (la[..., 3] * al).astype(np.uint8)
+        img.alpha_composite(Image.fromarray(la), (x, y))
+    word_layer(img, [['Сайтът', 'работи,'], ['докато', 'спите.']], [[T_SLEPT, T_SLEPT + 5], [T_SLEPT + 12, T_SLEPT + 17]], 0, 1110,
+               F('InterDisplay-ExtraBold.otf', 104), f, box_line=1, center=True, color=WHITE, box_color=DARK, box_text=GOLD)
+    return img
+
 def render(f):
     if f < C0:
         img = night_bg(f)
-        # scene A: clock + story
-        if f < B0 + 14:
-            k = 1.0 if f < B0 else 1 - (f - B0) / 14
-            if f >= 2:
-                p = ease_back((f - 2) / 12)
-                L = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-                clock(L, '22:14', W / 2, 560, int(300 * (0.6 + 0.4 * p)), alpha=min(1, (f - 2) / 6), f=f)
-                if k < 1:
-                    la = np.asarray(L).copy(); la[..., 3] = (la[..., 3] * k).astype(np.uint8); L = Image.fromarray(la)
-                img.alpha_composite(L)
-            if f < B0:
-                word_layer(img, [['Тръба', 'в', 'банята'], ['току-що', 'спука.']], [[18, 23, 26], [34, 40]], 0, 860, BIG, f, box_line=1, center=True)
-                fade_text(img, 'Собственикът грабва телефона.', F('Inter-SemiBold.otf', 42), 0, 1150, f, 58, center=True)
+        # scene A: clock + story (all fades out before the phone arrives)
+        if f < B0:
+            k = 1.0 if f < B0 - 10 else (B0 - f) / 10
+            L = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+            p = ease_back((f + 6) / 12)
+            fade_text(L, 'Вашият следващ клиент.', F('Inter-SemiBold.otf', 42), 0, 330, f, -9, center=True, color=GOLD)
+            clock(L, '22:14', W / 2, 560, int(300 * (0.6 + 0.4 * p)), alpha=min(1, (f + 4) / 6), blink=False)
+            word_layer(L, [['Спука', 'се', 'тръба'], ['в', 'банята.']], [[16, 21, 24], [32, 36]], 0, 860, BIG, f, box_line=1, center=True)
+            fade_text(L, 'Иван грабва телефона.', F('Inter-SemiBold.otf', 44), 0, 1170, f, 46, center=True)
+            if k < 1:
+                la = np.asarray(L).copy(); la[..., 3] = (la[..., 3] * k).astype(np.uint8); L = Image.fromarray(la)
+            img.alpha_composite(L)
         # scene B: search on phone
         if f >= B0:
-            fade_text(img, 'Търси майстор. Сега.', F('InterDisplay-Bold.otf', 58), 0, 250, f, B0 + 8, center=True)
             p = ease_back((f - B0) / 20)
             py = int(PY_FINAL + 40 + (1 - p) * 1500)
             if py < H:
                 place_phone(img, search_screen(f), py)
+            fade_text(img, 'Търси майстор. Сега.', F('InterDisplay-Bold.otf', 58), 0, 250, f, B0 + 20, center=True)
             if f >= T_WHO:
                 t = f - T_WHO
-                dim = Image.new('RGBA', (W, H), (0, 0, 0, int(150 * min(1, t / 8))))
-                img.alpha_composite(dim)
-                word_layer(img, [['Кой', 'ще', 'му'], ['отговори'], ['в', '22:14?']], [[T_WHO + 2, T_WHO + 6, T_WHO + 9], [T_WHO + 13], [T_WHO + 21, T_WHO + 25]], 0, 720, HUGE, f, box_line=2, center=True)
+                img.alpha_composite(Image.new('RGBA', (W, H), (0, 0, 0, int(160 * min(1, t / 8)))))
+                word_layer(img, [['Кого', 'ще'], ['намери'], ['в', '22:14?']], [[T_WHO + 2, T_WHO + 6], [T_WHO + 11], [T_WHO + 19, T_WHO + 23]], 0, 720, HUGE, f, box_line=2, center=True)
+        return img
+    if f < C2:
+        img = Image.new('RGBA', (W, H), NIGHT + (255,))
+        word_layer(img, [['Ако', 'нямате', 'сайт', '–'], ['конкурента', 'Ви.']], [[C0 + 2, C0 + 6, C0 + 10, C0 + 13], [C0 + 22, C0 + 28]], 0, 820, BIG, f, box_line=1, center=True)
         return img
     if f < D0:
-        # scene C: the hard truth
         img = Image.new('RGBA', (W, H), NIGHT + (255,))
-        if f < C0 + 8:  # flash-cut from previous
-            pass
-        word_layer(img, [['Ако', 'нямате', 'сайт,'], ['не', 'сте', 'Вие.']], [[C0 + 2, C0 + 6, C0 + 10], [C0 + 20, C0 + 24, C0 + 28]], 0, 820, BIG, f, box_line=1, center=True)
+        word_layer(img, [['Ако', 'имате', 'сайт', '–'], ['Вас.']], [[C2 + 2, C2 + 6, C2 + 10, C2 + 13], [C2 + 20]], 0, 820, BIG, f, box_line=1, center=True)
         return img
     if f < E0:
-        # scene D: real site takes the inquiry
         img = BG.copy()
-        word_layer(img, [['Ако', 'имате:']], [[D0 + 4, D0 + 8]], 0, 176, F('InterDisplay-ExtraBold.otf', 84), f, center=True, color=GOLD)
-        fade_text(img, 'Истински сайт · Renova, Пловдив', F('Inter-Medium.otf', 28), 0, 290, f, D0 + 12, color=(190, 184, 172), center=True)
+        word_layer(img, [['Ето', 'как', 'става:']], [[D0 + 4, D0 + 8, D0 + 12]], 0, 230, F('InterDisplay-ExtraBold.otf', 84), f, center=True, color=GOLD)
+        fade_text(img, 'Пример: Renova, Пловдив · наша изработка', F('Inter-SemiBold.otf', 34), 0, 336, f, D0 + 14, color=(220, 214, 204), center=True)
         p = ease_back((f - D0) / 18)
         py = int(PY_FINAL + (1 - p) * 1500)
         if py < H:
-            sc = site_screen(f)
-            place_phone(img, sc, py)
+            place_phone(img, site_screen(f), py)
             if T_TAP <= f < T_TAP + 24:
                 t = (f - T_TAP) / 24
                 cx = PX + 16 + 195 * SCW / 390; cy = py + 16 + SB + TAP_Y * SCW / 390
@@ -278,70 +321,66 @@ def render(f):
                 rd.ellipse((cx - r, cy - r, cx + r, cy + r), outline=GOLD + (al,), width=7)
                 r2 = 24 * (1 - t * 0.5); rd.ellipse((cx - r2, cy - r2, cx + r2, cy + r2), fill=(255, 255, 255, int(160 * (1 - t))))
                 img.alpha_composite(rl)
+        # chips sit over the top of the phone, never over the form button
+        CHIP_Y = PY_FINAL + 96
         for i, (t0, txt) in enumerate(T_CHIPS):
-            t1 = T_CHIPS[i + 1][0] if i + 1 < len(T_CHIPS) else T_TAP + 26
+            t1 = T_CHIPS[i + 1][0] if i + 1 < len(T_CHIPS) else 10 ** 6
             if t0 <= f < t1:
-                chip(img, txt, f - t0, 1470)
-        # exit: fade to black into morning
+                chip(img, txt, f - t0, CHIP_Y, left=t1 - f)
+        # sent toast over the phone
+        if f >= T_SENT + 4:
+            t = f - T_SENT - 4; pb = ease_back(t / 12)
+            L = Image.new('RGBA', (440, 300), (0, 0, 0, 0)); ld = ImageDraw.Draw(L)
+            sh = Image.new('RGBA', L.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((30, 40, 410, 280), 40, fill=(0, 0, 0, 120))
+            L.alpha_composite(sh.filter(ImageFilter.GaussianBlur(14))); ld = ImageDraw.Draw(L)
+            ld.rounded_rectangle((20, 20, 420, 270), 40, fill=(250, 247, 242))
+            ld.ellipse((180, 46, 260, 126), fill=GOLD)
+            ld.line((198, 86, 214, 102, 242, 70), fill=DARK, width=9, joint='curve')
+            ft = F('InterDisplay-Bold.otf', 46); tw = ld.textlength('Изпратено', font=ft)
+            ld.text((220 - tw / 2, 150), 'Изпратено', font=ft, fill=DARK)
+            ft2 = F('Inter-Medium.otf', 28); tw2 = ld.textlength('22:16', font=ft2)
+            ld.text((220 - tw2 / 2, 214), '22:16', font=ft2, fill=(110, 100, 88))
+            L = L.resize((max(1, int(L.width * pb)), max(1, int(L.height * pb))), Image.BILINEAR)
+            img.alpha_composite(L, (int(W / 2 - L.width / 2), int(1000 - L.height / 2)))
         if f >= E0 - 10:
             img.alpha_composite(Image.new('RGBA', (W, H), (0, 0, 0, int(255 * (f - (E0 - 10)) / 10))))
         return img
     if f < F0:
-        # scene E: next morning
-        p = min(1, (f - E0) / 30)
-        img = DAWN[int(round(p * 20))].copy()
-        # clock rolls 22:16 -> 08:00
-        if f < E0 + 14:
-            t = (f - E0) / 14
-            clock(img, '22:16', W / 2, 520 - int(ease_io(t) * 80), 260, alpha=1 - t, blink=False, glow=False)
-            clock(img, '08:00', W / 2, 600 - int(ease_io(t) * 80), 260, alpha=t, blink=False)
-        else:
-            clock(img, '08:00', W / 2, 520, 260, blink=False)
-        fade_text(img, 'На сутринта', F('InterDisplay-Bold.otf', 52), 0, 300, f, E0 + 4, center=True, color=(220, 214, 204))
-        # notification card
-        if f >= T_NOTIF:
-            t = ease_back((f - T_NOTIF) / 14)
-            cw, chh = 920, 230; x = (W - cw) // 2; y = int(760 - (1 - t) * 300)
-            L = Image.new('RGBA', (cw + 40, chh + 50), (0, 0, 0, 0)); ld = ImageDraw.Draw(L)
-            ld.rounded_rectangle((10, 18, cw + 10, chh + 18), 44, fill=(0, 0, 0, 80))
-            ld.rounded_rectangle((0, 0, cw, chh), 44, fill=(250, 247, 242, 245))
-            ld.rounded_rectangle((34, 40, 110, 116), 20, fill=GOLD)
-            ld.rectangle((52, 60, 92, 90), outline=DARK, width=4)
-            ld.line((52, 60, 72, 78, 92, 60), fill=DARK, width=4)
-            ld.text((134, 38), 'Имейл · сега', font=F('Inter-Medium.otf', 26), fill=(120, 112, 100))
-            ld.text((134, 74), 'Запитване от Иван', font=F('InterDisplay-Bold.otf', 40), fill=DARK)
-            ld.text((134, 130), 'Телефон: 0888 123 456', font=F('Inter-Medium.otf', 30), fill=(60, 54, 46))
-            ld.text((134, 170), 'Спука тръба в банята. Може ли утре…', font=F('Inter-Regular.otf', 30), fill=(60, 54, 46))
-            al = min(1, (f - T_NOTIF) / 5)
-            la = np.asarray(L).copy(); la[..., 3] = (la[..., 3] * al).astype(np.uint8)
-            img.alpha_composite(Image.fromarray(la), (x, y))
-        word_layer(img, [['Сайтът', 'работи,'], ['докато', 'спите.']], [[T_SLEPT, T_SLEPT + 5], [T_SLEPT + 12, T_SLEPT + 17]], 0, 1110, HUGE, f, box_line=1, center=True, color=WHITE, box_color=DARK, box_text=GOLD)
-        return img
-    # scene F: share CTA (gold reveal)
-    img = DAWN[20].copy()
-    clock(img, '08:00', W / 2, 520, 260, blink=False)
+        return scene_e(f)
+    # scene F: gold circle wipes over the last morning frame
+    img = scene_e(F0 - 1)
     p = ease_io((f - F0) / 18)
     R = int(2300 * p)
     if R > 0:
         m = Image.new('L', (W, H), 0); ImageDraw.Draw(m).ellipse((W / 2 - R, 960 - R, W / 2 + R, 960 + R), fill=255)
         img.paste(Image.new('RGBA', (W, H), GOLD + (255,)), (0, 0), m)
     if f >= F0 + 14:
-        word_layer(img, [['Имате', 'ли', 'познат'], ['с', 'фирма?']], [[F0 + 16, F0 + 20, F0 + 24], [F0 + 30, F0 + 34]], 0, 560, HUGE, f, center=True, color=DARK)
-        if f >= F0 + 44:
-            pb = ease_back((f - F0 - 44) / 10)
-            fp = F('InterDisplay-Bold.otf', 50); txt = 'Пратете му това видео'
-            dr = ImageDraw.Draw(img); tw = dr.textlength(txt, font=fp); w = int(tw + 120); h = 120
+        word_layer(img, [['Имате', 'ли', 'фирма?']], [[F0 + 16, F0 + 20, F0 + 24]], 0, 570, F('InterDisplay-ExtraBold.otf', 90), f, center=True, color=DARK)
+        fade_text(img, 'Първо виждате безплатно демо', F('Inter-SemiBold.otf', 44), 0, 730, f, F0 + 34, color=(40, 28, 14), center=True)
+        fade_text(img, 'на сайта си. После решавате.', F('Inter-SemiBold.otf', 44), 0, 792, f, F0 + 37, color=(40, 28, 14), center=True)
+        if f >= F0 + 62:
+            pb = ease_back((f - F0 - 62) / 10)
+            fp = F('InterDisplay-Bold.otf', 40); t1, t2 = 'Нямате? Пратете видеото', 'на познат с фирма.'
+            dr = ImageDraw.Draw(img); tw = max(dr.textlength(t1, font=fp), dr.textlength(t2, font=fp)); w = int(tw + 110); h = 150
             L = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ld = ImageDraw.Draw(L)
-            ld.rounded_rectangle((0, 0, w - 1, h - 1), 60, fill=DARK)
-            ld.text((60, 30), txt, font=fp, fill=WHITE)
+            ld.rounded_rectangle((0, 0, w - 1, h - 1), 48, fill=DARK)
+            for k, tx in enumerate((t1, t2)):
+                ld.text(((w - ld.textlength(tx, font=fp)) / 2, 24 + k * 54), tx, font=fp, fill=WHITE)
             L = L.resize((max(1, int(w * pb)), max(1, int(h * pb))))
-            img.alpha_composite(L, (int(W / 2 - L.width / 2), int(900 + 60 - L.height / 2)))
-        fade_text(img, 'Правим демо на сайт безплатно,', F('Inter-SemiBold.otf', 40), 0, 1110, f, F0 + 60, color=(40, 28, 14), center=True)
-        fade_text(img, 'преди да платите.', F('Inter-SemiBold.otf', 40), 0, 1164, f, F0 + 62, color=(40, 28, 14), center=True)
-        tiny_brand(img, f, F0 + 72, dark=True)
+            img.alpha_composite(L, (int(W / 2 - L.width / 2), int(1012 - L.height / 2)))
+        tiny_brand(img, f, F0 + 80, dark=True)
     return img
 
-TAP_Y = float(os.environ.get('TAP_Y', '644'))
+TAP_Y = float(os.environ.get('TAP_Y', '624'))
+_render = render
+def render(f):
+    img = _render(f)
+    for b in (C0, C2, D0):
+        k = 0
+        if b - 6 <= f < b: k = (f - (b - 6) + 1) / 7
+        elif b <= f < b + 4: k = 1 - (f - b + 1) / 5
+        if k > 0: img.alpha_composite(Image.new('RGBA', (W, H), (0, 0, 0, int(255 * k))))
+    return img
 if __name__ == '__main__':
     json.dump(timing, open('timing.json', 'w'))
     if sys.argv[1] == 'still':

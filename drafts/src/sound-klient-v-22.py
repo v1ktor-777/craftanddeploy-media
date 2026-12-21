@@ -1,5 +1,5 @@
 import numpy as np, json, wave
-SR = 48000; DUR = 798/30; n = int(SR * DUR)
+SR = 48000; DUR = json.load(open('timing.json'))['N']/30; n = int(SR * DUR)
 L = np.zeros(n); R = np.zeros(n)
 rng = np.random.default_rng(7)
 tm = json.load(open('timing.json'))
@@ -97,7 +97,7 @@ music += pad * duck + drone
 mg = np.clip(t / 0.8, 0, 1) * np.where(t < D0, 0.6, 1.0)
 mg = np.where((t > C0) & (t < D0), 0.25, mg)
 mg = np.where((t > E0 - 0.3) & (t < T_BOOM), 0.55, mg)
-mg *= np.clip((DUR - t) / 1.2, 0, 1)
+mg *= np.clip((DUR - t) / 0.6, 0, 1)
 music *= mg
 L += music * 0.8; R += music * 0.8
 
@@ -118,38 +118,42 @@ def hit(tk, g=0.6):
 # night clock ticks (scene A/B)
 for k in range(7): tick(0.1 + k * 1.0)
 for f in [2]: thud(fr(f), 0.45)
-for f in [18, 23, 26, 34, 40]: pop(fr(f))
+for f in [16, 21, 24, 32, 36]: pop(fr(f))
 whoosh(fr(58), 0.4, 0.12, 500, 3000)
-whoosh(fr(tm['B0'] + 2), 0.6, 0.28, 250, 3000); thud(fr(tm['B0'] + 16), 0.55)
+whoosh(fr(tm['B0'] + 2), 0.6, 0.28, 250, 3000); pop(fr(tm['B0'] + 20), 0.15); thud(fr(tm['B0'] + 16), 0.55)
 for k in range(tm['nq']): key(fr(tm['type0'] + 2 * k))
 for k in range(4): pop(fr(tm['results'] + k * 4), 0.12)
 w0 = tm['who']
-for f in [w0 + 2, w0 + 6, w0 + 9, w0 + 13, w0 + 21, w0 + 25]: pop(fr(f), 0.3)
+for f in [w0 + 2, w0 + 6, w0 + 11, w0 + 19, w0 + 23]: pop(fr(f), 0.3)
 c0 = tm['C0']; hit(fr(c0), 0.65)
-for f in [c0 + 2, c0 + 6, c0 + 10, c0 + 20, c0 + 24, c0 + 28]: pop(fr(f), 0.3)
+for f in [c0 + 2, c0 + 6, c0 + 10, c0 + 22, c0 + 28]: pop(fr(f), 0.3)
+c2 = tm['C2']; hit(fr(c2), 0.45)
+for f in [c2 + 2, c2 + 6, c2 + 10]: pop(fr(f), 0.3)
+pop(fr(c2 + 20), 0.35); chime(fr(c2 + 21), 0.2, 1046.5)
 d0 = tm['D0']; riser(fr(d0), 0.6, 0.15); whoosh(fr(d0 + 4), 0.6, 0.3, 250, 3000); thud(fr(d0 + 18), 0.7)
-for f in [d0 + 4, d0 + 8]: pop(fr(f), 0.28)
+for f in [d0 + 4, d0 + 8, d0 + 12]: pop(fr(f), 0.28)
 for c in tm['chips']: pop(fr(c), 0.3); chime(fr(c) + 0.08, 0.15)
-for f in [tm['D0'] + 106, tm['D0'] + 178]: whoosh(fr(f), 0.35, 0.16, 600, 4000)
+for f in [tm['D0'] + tm['marks']['proekti'], tm['D0'] + tm['marks']['form']]: whoosh(fr(f), 0.35, 0.16, 600, 4000)
 # form typing: name 4x3f, phone 12x2f, message 41x1f (every 2nd)
-ft = tm['D0'] + 186
+ft = tm['D0'] + tm['marks']['form'] + 6
 for k in range(4): key(fr(ft + 3 * k))
-ft += 12 + 4
+ft += 12 + 3
 for k in range(12): key(fr(ft + 2 * k))
-ft += 24 + 4
-for k in range(0, 41, 2): key(fr(ft + k), 0.1)
-click(fr(ft + 41 + 6 + 1), 0.3)
-click(fr(tm['tap']), 0.45); chime(fr(tm['tap']) + 0.05, 0.12, 1318.5)
+ft += 24 + 3
+for k in range(0, 46, 2): key(fr(ft + k), 0.1)
+click(fr(tm['D0'] + tm['marks']['check']), 0.3)
+click(fr(tm['tap']), 0.45); pop(fr(tm['sent']), 0.3); chime(fr(tm['sent']) + 0.05, 0.16, 1318.5)
 e0 = tm['E0']; whoosh(fr(e0 - 6), 0.9, 0.18, 200, 2500)
 ding(fr(tm['notif']), 0.28)
+whoosh(fr(tm['E0'] + 16), 0.3, 0.08, 500, 3000)
 s0 = tm['slept']
 for f in [s0, s0 + 5, s0 + 12, s0 + 17]: pop(fr(f), 0.3)
 riser(T_BOOM, 1.1, 0.22); boom(T_BOOM, 0.85)
 F0 = tm['F0']
-for f in [F0 + 16, F0 + 20, F0 + 24, F0 + 30, F0 + 34]: pop(fr(f), 0.3)
-pop(fr(F0 + 44), 0.3); chime(fr(F0 + 46), 0.24, 1318.5)
-whoosh(fr(F0 + 60), 0.4, 0.1, 600, 4000)
-pop(fr(F0 + 72), 0.2)
+for f in [F0 + 16, F0 + 20, F0 + 24]: pop(fr(f), 0.3)
+whoosh(fr(F0 + 36), 0.35, 0.1, 600, 4000)
+pop(fr(F0 + 62), 0.3); chime(fr(F0 + 64), 0.24, 1318.5)
+pop(fr(F0 + 80), 0.25); chime(fr(F0 + 80), 0.2, 783.99); chime(fr(F0 + 80) + 0.15, 0.16, 1046.5)
 
 st = np.stack([L, R], 1); st /= np.abs(st).max() * 1.05
 with wave.open('sound_raw.wav', 'wb') as w:

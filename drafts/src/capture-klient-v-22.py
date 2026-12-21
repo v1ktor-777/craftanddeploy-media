@@ -46,11 +46,11 @@ async def run(name,url,plan):
 Q=lambda q: f'document.querySelector({json.dumps(q)})'
 H3=lambda t: f'[...document.querySelectorAll("h3")].find(e=>e.innerText.includes({json.dumps(t)}))'
 H2=lambda t: f'[...document.querySelectorAll("h2")].find(e=>e.innerText.includes({json.dumps(t)}))'
-plan=[('hold',22),('scroll',H3('ВиК'),-330,46),('mark','vik'),('hold',44),
- ('jump',H2('Завършени'),-150),('mark','proekti'),('hold',12),('scroll',H2('Завършени'),640,44),('hold',16),
- ('jump','document.querySelector("form")',-66),('mark','form'),('hold',8),
- ('type','input[name=name]','Иван',3),('hold',4),('type','input[name=phone]','0888 123 456',2),('hold',4),
- ('type','textarea[name=message]','Спука тръба в банята. Може ли утре сутрин?',1),('hold',6),
- ('js','document.querySelector("#privacyAccepted").click()'),('hold',8),
- ('scroll','document.querySelector("button[type=submit]")',-620,22),('mark','submit'),('hold',40)]
+plan=[('hold',10),('scroll',H3('ВиК'),-330,40),('mark','vik'),('hold',58),
+ ('jump',H2('Завършени'),-150),('mark','proekti'),('hold',8),('scroll',H2('Завършени'),640,36),('hold',8),
+ ('jump','document.querySelector("form")',-66),('mark','form'),('hold',6),
+ ('type','input[name=name]','Иван',3),('hold',3),('type','input[name=phone]','0888 000 000',2),('hold',3),
+ ('type','textarea[name=message]','Спука се тръба в банята. Може ли утре сутрин?',1),('hold',4),
+ ('js','document.querySelector("#privacyAccepted").click()'),('mark','check'),('hold',6),
+ ('scroll','document.querySelector("button[type=submit]")',-600,18),('mark','submit'),('hold',50)]
 asyncio.run(run('renova','http://localhost:3123/',plan))
